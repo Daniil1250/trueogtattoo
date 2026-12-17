@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="ru" class="theme-dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Админка — True OG Tattoo</title>
+  <style>
+    :root {
+      --bg: #0a0a0a; --panel: #141414; --panel-hover: #1c1c1c;
+      --text: #fff; --muted: #888; --line: rgba(255,255,255,.12);
+      --accent: #fff; --accent-text: #0a0a0a; --danger: #e74c3c; --success: #2ecc71;
+    }
+    .theme-light {
+      --bg: #f4f4f5; --panel: #fff; --panel-hover: #f9f9f9;
+      --text: #111; --muted: #666; --line: rgba(0,0,0,.1);
+      --accent: #111; --accent-text: #fff; --danger: #c0392b; --success: #27ae60;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; transition: background .2s, color .2s; }
+    .container { max-width: 900px; margin: 0 auto; padding: 24px 16px; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 24px; flex-wrap: wrap; }
+    h1 { font-size: 22px; display: flex; align-items: center; gap: 12px; }
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 16px; border: 1px solid var(--line); background: var(--panel); color: var(--text); border-radius: 6px; cursor: pointer; font-size: 14px; transition: all .15s; }
+    .btn:hover { background: var(--panel-hover); border-color: var(--muted); }
+    .btn--accent { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+    .btn--sm { padding: 6px 12px; font-size: 13px; }
+    .btn--danger { color: var(--danger); border-color: var(--danger); }
+    .tabs { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+    .tab { display: flex; align-items: center; gap: 8px; padding: 10px 18px; border: 1px solid var(--line); background: transparent; color: var(--muted); border-radius: 6px; cursor: pointer; font-size: 14px; transition: all .15s; }
+    .tab:hover { color: var(--text); border-color: var(--muted); }
+    .tab.active { background: var(--panel); color: var(--text); border-color: var(--muted); }
+    .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 16px; margin-bottom: 12px; animation: slideIn .3s ease; }
+    @keyframes slideIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    .input-group { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+    .input-group label { font-size: 13px; color: var(--muted); }
+    .input-group input, .input-group textarea { width: 100%; padding: 10px 12px; background: var(--bg); border: 1px solid var(--line); color: var(--text); border-radius: 6px; font-size: 14px; font-family: inherit; }
+    .input-group input:focus, .input-group textarea:focus { outline: none; border-color: var(--muted); }
+    .empty { text-align: center; color: var(--muted); padding: 40px 0; }
+    .login { max-width: 360px; margin: 80px auto; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 24px; }
+    .login h2 { font-size: 18px; margin-bottom: 16px; }
+    .hidden { display: none !important; }
+    .toast { position: fixed; bottom: 20px; right: 20px; background: var(--success); color: #fff; padding: 12px 20px; border-radius: 6px; animation: slideIn .3s; z-index: 9999; }
+    @media (max-width: 560px) { .topbar { flex-direction: column; align-items: flex-start; } .tabs { width: 100%; } .tab { flex: 1; justify-content: center; } }
+  </style>
+</head>
+<body>
+  <div id="loginScreen">
+    <form class="login" id="loginForm">
+      <h2>Вход в админку</h2>
+      <div class="input-group"><label>Логин</label><input id="login" type="text" required /></div>
+      <div class="input-group"><label>Пароль</label><input id="password" type="password" required /></div>
+      <button class="btn btn--accent" type="submit" style="width:100%">Войти</button>
+      <div id="loginError" class="hidden" style="color:var(--danger);margin-top:8px;font-size:13px"></div>
+    </form>
+  </div>
+
+  <div id="mainScreen" class="hidden">
+    <div class="container">
+      <div class="topbar">
+        <h1>Управление</h1>
+        <div style="display:flex;gap:8px;">
+          <button class="btn btn--sm" id="themeToggle">Тема</button>
+          <button class="btn btn--sm" id="logoutBtn">Выйти</button>
+        </div>
+      </div>
+      
+      <div class="tabs">
+        <button class="tab active" data-tab="feedback">Заявки</button>
+        <button class="tab" data-tab="settings">Настройки</button>
+        <button class="tab" data-tab="services">Прайс</button>
+        <button class="tab" data-tab="parser">Парсер</button>
+      </div>
+
+      <!-- Вкладка 1: Заявки -->
+      <div id="tab-feedback">
+        <div style="display:flex;gap:8px;margin-bottom:16px;">
+          <button class="btn btn--sm active" onclick="switchFbTab('new')">Активные</button>
+          <button class="btn btn--sm" onclick="switchFbTab('processed')">Архив</button>
+        </div>
+        <div id="feedbackList"></div>
+      </div>
+
+      <!-- Вкладка 2: Настройки -->
+      <div id="tab-settings" class="hidden">
+        <div class="card">
+          <div class="input-group">
+            <label>Адрес студии (отображается на сайте)</label>
+            <input id="addressInput" type="text" placeholder="Введите адрес..." />
+          </div>
+          <button class="btn btn--accent" onclick="saveAddress()">Сохранить</button>
+        </div>
+      </div>
+
+      <!-- Вкладка 3: Прайс -->
+      <div id="tab-services" class="hidden">
+        <div class="card">
+          <h3 style="margin-bottom:12px;">Добавить услугу</h3>
+          <div class="input-group"><label>Название</label><input id="srvTitle" type="text" /></div>
+          <div class="input-group"><label>Цена</label><input id="srvPrice" type="text" /></div>
+          <div class="input-group"><label>Описание</label><textarea id="srvDesc" rows="2"></textarea></div>
+          <button class="btn btn--accent" onclick="addService()">Добавить</button>
+        </div>
+        <div id="servicesList"></div>
+      </div>
+
+      <!-- Вкладка 4: Парсер -->
+      <!-- Вкладка 4: Парсер -->
+      <div id="tab-parser" class="hidden">
+        <div class="card">
+          <h3 style="margin-bottom:12px;">Сбор данных конкурентов</h3>
+
+          <div class="input-group">
+            <label>Источник данных</label>
+            <select id="parseSource" style="width:100%;padding:10px 12px;background:var(--bg);border:1px solid var(--line);color:var(--text);border-radius:6px;font-size:14px;">
+              <option value="yandex">Яндекс.Карты</option>
+              <option value="2gis">2ГИС</option>
+              <option value="avito">Avito</option>
+            </select>
+          </div>
+
+          <div class="input-group">
+            <label>Запрос (например, «татуировка»)</label>
+            <input id="parseQuery" type="text" placeholder="татуировка" />
+          </div>
+
+          <div class="input-group">
+            <label>Регион (например, «Москва»)</label>
+            <input id="parseRegion" type="text" value="Москва" />
+          </div>
+
+          <div class="input-group">
+            <label>Максимум записей (1-10)</label>
+            <input id="parsePages" type="number" value="5" min="1" max="10" />
+          </div>
+
+          <button class="btn btn--accent" onclick="runParser()">Запустить парсинг</button>
+          <div id="parseStatus" style="margin-top:12px;font-size:14px;color:var(--muted)"></div>
+        </div>
+
+        <div style="display:flex;justify-content:space-between;margin-bottom:12px;">
+          <button class="btn btn--sm" onclick="loadParsed()">Обновить</button>
+          <button class="btn btn--sm btn--danger" onclick="clearParsed()">Очистить всё</button>
+        </div>
+
+        <div id="parsedList"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API = '/api', TOKEN_KEY = 'admin_token', THEME_KEY = 'admin_theme';
+    const loginScreen = document.getElementById('loginScreen'), mainScreen = document.getElementById('mainScreen');
+    const loginForm = document.getElementById('loginForm'), loginError = document.getElementById('loginError');
+    let currentFbTab = 'new';
+
+    // Тема
+    function applyTheme(t) { document.documentElement.className = t === 'light' ? 'theme-light' : 'theme-dark'; localStorage.setItem(THEME_KEY, t); }
+    applyTheme(localStorage.getItem(THEME_KEY) || 'dark');
+    document.getElementById('themeToggle').addEventListener('click', () => applyTheme(document.documentElement.classList.contains('theme-light') ? 'dark' : 'light'));
+
+
+        // --- ПАРСЕР ---
+    // --- ПАРСЕР ---
+    async function runParser() {
+      const source = document.getElementById('parseSource').value;
+      const query = document.getElementById('parseQuery').value.trim();
+      const region = document.getElementById('parseRegion').value.trim();
+      const limit = parseInt(document.getElementById('parsePages').value, 10);
+      const status = document.getElementById('parseStatus');
+
+      if (!query) {
+        showToast('Введите запрос', true);
+        return;
+      }
+      if (!region) {
+        showToast('Введите регион', true);
+        return;
+      }
+      if (isNaN(limit) || limit < 1 || limit > 10) {
+        showToast('Количество записей: от 1 до 10', true);
+        return;
+      }
+
+      status.style.color = 'var(--muted)';
+      status.textContent = `Парсинг ${source} по запросу «${query}»... Это может занять 20–60 секунд.`;
+
+      try {
+        const res = await fetch(`${API}/admin/parse`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${getToken()}`
+          },
+          body: JSON.stringify({
+            source,
+            query,
+            region,
+            max_pages: limit
+          })
+        });
+
+        if (res.status === 401) {
+          showToast('Сессия истекла, войдите заново', true);
+          localStorage.removeItem(TOKEN_KEY);
+          showLogin();
+          return;
+        }
+
+        if (!res.ok) {
+          const errText = await res.text().catch(() => '');
+          throw new Error(`HTTP ${res.status}: ${errText}`);
+        }
+
+        const data = await res.json();
+
+        status.style.color = 'var(--success)';
+        status.textContent = `Готово! Найдено: ${data.found}, сохранено: ${data.saved}`;
+
+        // Обновляем список
+        await loadParsed();
+        showToast(`Парсинг завершён: ${data.saved} новых записей`);
+
+      } catch (err) {
+        console.error('Ошибка парсинга:', err);
+        status.style.color = 'var(--danger)';
+        status.textContent = `Ошибка парсинга: ${err.message}`;
+        showToast('Ошибка парсинга', true);
+      }
+    }
+
+        async function loadParsed() {
+      const list = document.getElementById('parsedList');
+      if (!list) return;
+      list.innerHTML = '<div class="empty">Загрузка...</div>';
+
+      try {
+        const res = await fetch(`${API}/admin/parsed`, {
+          headers: { 'Authorization': `Bearer ${getToken()}` }
+        });
+        if (res.status === 401) {
+          localStorage.removeItem(TOKEN_KEY);
+          showLogin();
+          return;
+        }
+        const items = await res.json();
+
+        if (!items.length) {
+          list.innerHTML = '<div class="empty">Нет данных</div>';
+          return;
+        }
+
+        list.innerHTML = items.map(item => `
+          <div class="card">
+            <div style="font-weight:600;margin-bottom:4px;">${escapeHtml(item.title)}</div>
+            <div style="font-size:14px;color:var(--muted)">Цена: ${escapeHtml(item.price || '—')}</div>
+            <div style="font-size:14px;color:var(--muted)">${escapeHtml(item.location || '')}</div>
+            <div style="font-size:12px;color:var(--muted);margin-top:4px;">Источник: ${escapeHtml(item.source || '')}</div>
+            <a href="${escapeAttr(item.url)}" target="_blank" rel="noopener" style="font-size:12px;color:var(--accent);">Открыть</a>
+          </div>
+        `).join('');
+      } catch (err) {
+        console.error(err);
+        list.innerHTML = '<div class="empty">Ошибка загрузки</div>';
+      }
+    }
+
+    async function clearParsed() {
+      if (!confirm('Удалить все спарсенные данные?')) return;
+      try {
+        await fetch(`${API}/admin/parsed`, {
+          method: 'DELETE',
+          headers: { 'Authorization': `Bearer ${getToken()}` }
+        });
+        loadParsed();
+        showToast('Данные очищены');
+      } catch {
+        showToast('Ошибка очистки', true);
+      }
+    }
+
+    function loadParser() {
+      loadParsed();
+    }
+
+
+        function escapeHtml(s) {
+      return String(s ?? '').replace(/[&<>"']/g, c => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[c]));
+    }
+    function escapeAttr(s) {
+      return escapeHtml(s).replace(/\s/g, '%20');
+    }
+
+    // Токен
+    function getToken() { return localStorage.getItem(TOKEN_KEY); }
+    function showLogin() { loginScreen.classList.remove('hidden'); mainScreen.classList.add('hidden'); }
+    function showMain() { loginScreen.classList.add('hidden'); mainScreen.classList.remove('hidden'); loadTab('feedback'); }
+
+    // Логин
+    loginForm.addEventListener('submit', async (e) => {
+      e.preventDefault(); loginError.classList.add('hidden');
+      try {
+        const res = await fetch(`${API}/admin/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ login: document.getElementById('login').value, password: document.getElementById('password').value }) });
+        if (!res.ok) throw new Error('Неверный логин или пароль');
+        localStorage.setItem(TOKEN_KEY, (await res.json()).access_token);
+        showMain();
+      } catch (err) { loginError.textContent = err.message; loginError.classList.remove('hidden'); }
+    });
+
+    document.getElementById('logoutBtn').addEventListener('click', () => { localStorage.removeItem(TOKEN_KEY); showLogin(); });
+
+    // Вкладки
+    document.querySelectorAll('.tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+        tab.classList.add('active');
+        loadTab(tab.dataset.tab);
+      });
+    });
+
+    function loadTab(name) {
+      ['feedback','settings','services','parser'].forEach(t => document.getElementById(`tab-${t}`).classList.add('hidden'));
+      document.getElementById(`tab-${name}`).classList.remove('hidden');
+      if (name === 'feedback') loadFeedback();
+      if (name === 'settings') loadSettings();
+      if (name === 'services') loadServices();
+      if (name === 'parser') loadParser();
+    }
+
+    // --- ЗАЯВКИ ---
+    window.switchFbTab = (status) => {
+      currentFbTab = status;
+      document.querySelectorAll('#tab-feedback .btn--sm').forEach(b => b.classList.remove('active'));
+      event.target.classList.add('active');
+      loadFeedback();
+    };
+
+    async function loadFeedback() {
+      const list = document.getElementById('feedbackList');
+      list.innerHTML = '<div class="empty">Загрузка...</div>';
+      try {
+        const res = await fetch(`${API}/admin/feedback?status_filter=${currentFbTab}`, { headers: { Authorization: `Bearer ${getToken()}` } });
+        const items = await res.json();
+        if (!items.length) return list.innerHTML = '<div class="empty">Пусто</div>';
+        list.innerHTML = items.map(item => `
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+              <div>
+                <div style="font-weight:600;margin-bottom:4px;">${item.name}</div>
+                <div style="font-size:14px;color:var(--muted)">${item.phone}</div>
+                <div style="font-size:14px;color:var(--muted)">${item.call_date} в ${item.call_time}</div>
+                <div style="font-size:14px;color:var(--muted)">${item.purpose}</div>
+              </div>
+              ${item.status === 'new' ? `<button class="btn btn--sm btn--accent" onclick="processFb(${item.id})">Обработана</button>` : '<span style="color:var(--success);font-size:12px;">В архиве</span>'}
+            </div>
+          </div>
+        `).join('');
+      } catch { list.innerHTML = '<div class="empty">Ошибка загрузки</div>'; }
+    }
+
+    window.processFb = async (id) => {
+      await fetch(`${API}/admin/feedback/${id}`, { method: 'PATCH', headers: { Authorization: `Bearer ${getToken()}` } });
+      loadFeedback();
+    };
+
+    // --- НАСТРОЙКИ ---
+    async function loadSettings() {
+      const res = await fetch(`${API}/admin/settings`, { headers: { Authorization: `Bearer ${getToken()}` } });
+      const data = await res.json();
+      document.getElementById('addressInput').value = data.address || '';
+    }
+
+    window.saveAddress = async () => {
+      const val = document.getElementById('addressInput').value;
+      await fetch(`${API}/admin/settings/address`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getToken()}` },
+        body: JSON.stringify({ value: val })
+      });
+      showToast('Адрес сохранен!');
+    };
+
+    // --- ПРАЙС ---
+    async function loadServices() {
+      const list = document.getElementById('servicesList');
+      list.innerHTML = '<div class="empty">Загрузка...</div>';
+      const res = await fetch(`${API}/admin/services`, { headers: { Authorization: `Bearer ${getToken()}` } });
+      const items = await res.json();
+      if (!items.length) return list.innerHTML = '<div class="empty">Прайс пуст</div>';
+      list.innerHTML = items.map(srv => `
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:start;gap:12px;">
+            <div style="flex:1;">
+              <input type="text" value="${srv.title}" id="title-${srv.id}" style="font-weight:600;margin-bottom:4px;width:100%;background:var(--bg);border:1px solid var(--line);color:var(--text);padding:4px 8px;border-radius:4px;">
+              <input type="text" value="${srv.price}" id="price-${srv.id}" style="font-size:14px;color:var(--muted);margin-bottom:4px;width:100%;background:var(--bg);border:1px solid var(--line);color:var(--text);padding:4px 8px;border-radius:4px;">
+              <textarea id="desc-${srv.id}" rows="2" style="font-size:14px;color:var(--muted);width:100%;background:var(--bg);border:1px solid var(--line);color:var(--text);padding:4px 8px;border-radius:4px;">${srv.description || ''}</textarea>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:8px;">
+              <button class="btn btn--sm btn--accent" onclick="saveService(${srv.id})">Сохранить</button>
+              <button class="btn btn--sm btn--danger" onclick="deleteService(${srv.id})">Удалить</button>
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    window.addService = async () => {
+      const title = document.getElementById('srvTitle').value;
+      const price = document.getElementById('srvPrice').value;
+      const desc = document.getElementById('srvDesc').value;
+      if (!title || !price) return showToast('Заполните название и цену', true);
+      await fetch(`${API}/admin/services`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getToken()}` },
+        body: JSON.stringify({ title, price, description: desc, sort_order: 0 })
+      });
+      document.getElementById('srvTitle').value = '';
+      document.getElementById('srvPrice').value = '';
+      document.getElementById('srvDesc').value = '';
+      loadServices();
+    };
+
+    window.saveService = async (id) => {
+      const title = document.getElementById(`title-${id}`).value;
+      const price = document.getElementById(`price-${id}`).value;
+      const desc = document.getElementById(`desc-${id}`).value;
+      await fetch(`${API}/admin/services/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getToken()}` },
+        body: JSON.stringify({ title, price, description: desc, sort_order: 0 })
+      });
+      showToast('Сохранено!');
+    };
+
+    window.deleteService = async (id) => {
+      if (!confirm('Удалить услугу?')) return;
+      await fetch(`${API}/admin/services/${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${getToken()}` } });
+      loadServices();
+    };
+
+    // Утилиты
+    function showToast(msg, isError = false) {
+      const t = document.createElement('div');
+      t.className = 'toast';
+      t.style.background = isError ? 'var(--danger)' : 'var(--success)';
+      t.textContent = msg;
+      document.body.appendChild(t);
+      setTimeout(() => t.remove(), 2500);
+    }
+
+    // Init
+    if (getToken()) showMain(); else showLogin();
+  </script>
+</body>
+</html>
